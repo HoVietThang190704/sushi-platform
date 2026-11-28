@@ -50,3 +50,23 @@
   - `pnpm lint`: **Đạt** (`0` lỗi, `5` cảnh báo pre-existing tại `order-detail-modal.tsx`, `branch-management-view.tsx`, `shipping-management-view.tsx`).
   - `pnpm build`: **Đạt** (`Next.js 16.4.6 (Turbopack)`, `16/16` static pages).
 - **Lưu ý vận hành:** Đã khởi động lại 2 tiến trình dev (`storefront` cổng `3006` và `admin-web` cổng `3005`) trên phiên bản `Next.js 16.4.6`, xác nhận `http://localhost:3006/menu` và `http://localhost:3005` phản hồi HTTP `200`, đồng thời chạy lại toàn bộ kịch bản Playwright E2E trên `Next.js 16.4.6` đạt 100% (`0 console error`, `0 page error`).
+
+
+---
+
+## ĐỢT TÁI THIẾT KẾ JAPANESE CULINARY EDITORIAL & CRAFT (2026-11-28)
+
+### 1. Các tệp đã tái thiết kế
+1. `E:\Workspace\DuAnCaNhan\sushi-platform\apps\storefront\src\components\home\brand-story-section.tsx`
+2. `E:\Workspace\DuAnCaNhan\sushi-platform\apps\storefront\src\components\home\order-steps-section.tsx`
+3. `E:\Workspace\DuAnCaNhan\sushi-platform\apps\storefront\src\components\layout\account-dropdown.tsx`
+
+### 2. Quyết định thiết kế & kỹ thuật chính
+- **`BrandStorySection` (Asymmetric Editorial Showcase):** Loại bỏ thẻ Gradient đỏ và 3 hộp tròn SaaS. Giữ nguyên `id="brand-story"` và toàn bộ trường CMS từ `useStoreConfig().brandStory` (`cardKanji`, `cardBadge`, `cardTitle`, `cardQuote`, `cardSignature`, `storyLabel`, `storyHeading`, `storyParagraph1/2`, `pillars`, `craftTiles`). Cột trái (`lg:col-span-6`) bố cục 2 ảnh bất đối xứng (`Fig. 01` tỉ lệ `5/4`, `Fig. 02` tỉ lệ `4/3` đặt lệch góc) cùng thẻ con dấu Kanji nền thanh lịch (`bg-background/95 dark:bg-card/95 backdrop-blur-md`). Cột phải (`lg:col-span-6`) hiển thị tiêu đề `font-serif`, nội dung thoáng ('Ma - 間'), 3 cam kết dạng **Editorial Spec List** (`01`, `02`, `03` với `border-l-2 border-primary/70` và đường chia mảnh `divide-y`), kèm CTA `"Khám phá thực đơn đặc trưng"` dẫn `/menu`.
+- **`OrderStepsSection` (Minimalist Editorial Process Strip):** Bỏ 3 Card SaaS, giảm chiều cao dọc (~35–40% với `py-9 md:py-12`), đặt tiêu đề `font-serif` bên trái ngang hàng link `"Xem thực đơn & Đặt món"` bên phải trên Desktop, kết nối 3 bước trên dải liền mạch (`border-y divide-y md:divide-x`) kèm nhãn `STEP 01..03` và thời gian cam kết (`~1 phút`, `Tự động định tuyến`, `30–45 phút`).
+- **`AccountDropdown` (Clean Order & Utility Popover):** Loại bỏ badge `Guest`, bỏ các ô màu xanh/đỏ và mục `"Thực đơn trực tuyến"` trùng Header; thay bằng header `"Khách đặt món trực tuyến"`, thẻ đơn gần nhất (nếu có `recentOrder`), và 3 tiện ích đơn sắc (`Tra cứu & Theo dõi đơn hàng`, `Giỏ hàng hiện tại` đồng bộ `useCartStore`, `Tổng đài hỗ trợ đơn hàng` từ `useStoreConfig().contactPhone`).
+
+### 3. Kết quả kiểm tra sau chỉnh sửa
+- `pnpm exec tsc --noEmit`: **Đạt** (0 lỗi).
+- `pnpm lint`: **Đạt** (0 lỗi, 0 cảnh báo).
+- `pnpm build`: **Đạt** (`Next.js 16.4.6 (Turbopack)`, `10/10` static pages).
