@@ -25,6 +25,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+.agents/
 
 # Build outputs
 dist/
