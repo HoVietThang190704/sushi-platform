@@ -1,0 +1,267 @@
+services:
+  # ===========================================================================
+  # 1. Data & Messaging Infrastructure (Internal Only)
+  # ===========================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: sushi-postgres
+    restart: always
+    shm_size: 256mb
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sushi_platform}
+      POSTGRES_USER: ${POSTGRES_USER:-sushi_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:-}
+      ORDERING_DB_PASSWORD: ${ORDERING_DB_PASSWORD:-}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:-}
+      PURCHASING_DB_PASSWORD: ${PURCHASING_DB_PASSWORD:-}
+      FINANCE_DB_PASSWORD: ${FINANCE_DB_PASSWORD:-}
+      TZ: Asia/Ho_Chi_Minh
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=${PG_SHARED_BUFFERS:-256MB}"
+      - "-c"
+      - "effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-768MB}"
+      - "-c"
+      - "work_mem=8MB"
+      - "-c"
+      - "maintenance_work_mem=64MB"
+      - "-c"
+      - "wal_compression=on"
+      - "-c"
+      - "log_min_duration_statement=1000"
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db-prod:/docker-entrypoint-initdb.d:ro
+    networks:
+      - sushi_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-sushi_app} -d $${POSTGRES_DB:-sushi_platform}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: sushi-rabbitmq
+    restart: always
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-sushi_app}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS in .env}
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - sushi_network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    container_name: sushi-redis
+    restart: always
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    command:
+      - "sh"
+      - "-c"
+      - 'exec redis-server --appendonly yes --maxmemory "$${REDIS_MAXMEMORY:-256mb}" --maxmemory-policy volatile-lru --requirepass "$$REDIS_PASSWORD"'
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - sushi_network
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ===========================================================================
+  # 2. Application Services (Pulled from GHCR in CI/CD)
+  # ===========================================================================
+  api:
+    image: ${GHCR_IMAGE_PREFIX:-ghcr.io/owner/sushi-platform}/api:${IMAGE_TAG:-latest}
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile
+    container_name: sushi-api
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Ho_Chi_Minh
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sushi_app}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-sushi_platform}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-sushi_app}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672
+      API_GATEWAY_PORT: 3000
+      IDENTITY_SERVICE_PORT: 3001
+      CATALOG_SERVICE_PORT: 3002
+      INVENTORY_SERVICE_PORT: 3003
+      ORDERING_SERVICE_PORT: 3004
+      TRUSTED_PROXY_HOPS: 1
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://${STOREFRONT_DOMAIN:-localhost},https://${ADMIN_DOMAIN:-admin.localhost}}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@gmail.com}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin@123.}
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - sushi_network
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health/redis"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  storefront:
+    image: ${GHCR_IMAGE_PREFIX:-ghcr.io/owner/sushi-platform}/storefront:${IMAGE_TAG:-latest}
+    build:
+      context: ../../apps/storefront
+      dockerfile: Dockerfile
+      args:
+        INTERNAL_API_URL: http://api:3000
+    container_name: sushi-storefront
+    restart: always
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3006
+      HOSTNAME: 0.0.0.0
+      INTERNAL_API_URL: http://api:3000
+    networks:
+      - sushi_network
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3006"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  admin-web:
+    image: ${GHCR_IMAGE_PREFIX:-ghcr.io/owner/sushi-platform}/admin-web:${IMAGE_TAG:-latest}
+    build:
+      context: ../../apps/admin-web
+      dockerfile: Dockerfile
+      args:
+        INTERNAL_API_URL: http://api:3000
+    container_name: sushi-admin-web
+    restart: always
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3005
+      HOSTNAME: 0.0.0.0
+      INTERNAL_API_URL: http://api:3000
+    networks:
+      - sushi_network
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3005"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ===========================================================================
+  # 3. Reverse Proxy & Automatic HTTPS (Caddy 2)
+  # ===========================================================================
+  caddy:
+    image: caddy:2-alpine
+    container_name: sushi-caddy
+    restart: always
+    depends_on:
+      - api
+      - storefront
+      - admin-web
+    environment:
+      STOREFRONT_DOMAIN: ${STOREFRONT_DOMAIN:-:80}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-:8080}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - sushi_network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  postgres_data:
+    name: sushi_postgres_data
+  rabbitmq_data:
+    name: sushi_rabbitmq_data
+  redis_data:
+    name: sushi_redis_data
+  caddy_data:
+    name: sushi_caddy_data
+  caddy_config:
+    name: sushi_caddy_config
+
+networks:
+  sushi_network:
+    name: sushi_network
+    driver: bridge
