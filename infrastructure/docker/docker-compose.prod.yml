@@ -131,6 +131,7 @@ services:
       INVENTORY_SERVICE_PORT: 3003
       ORDERING_SERVICE_PORT: 3004
       TRUSTED_PROXY_HOPS: 1
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://${STOREFRONT_DOMAIN:-localhost},https://${ADMIN_DOMAIN:-admin.localhost}}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in .env}
@@ -237,6 +238,7 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
+      - "${ADMIN_HTTP_PORT:-8080}:8080"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
