@@ -257,18 +257,27 @@ jobs:
             ./infrastructure/scripts/deploy-vps.sh ${{ steps.targets.outputs.list }}
 
       - name: Notify Telegram (Optional)
-        if: always() && secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != ''
+        if: always()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          JOB_STATUS: ${{ job.status }}
+          DEPLOY_TARGETS: ${{ steps.targets.outputs.list }}
         run: |
-          if [[ "${{ job.status }}" == "success" ]]; then
+          if [[ -z "$TELEGRAM_BOT_TOKEN" || -z "$TELEGRAM_CHAT_ID" ]]; then
+            echo "Telegram secrets not configured — skipping notification."
+            exit 0
+          fi
+          if [[ "$JOB_STATUS" == "success" ]]; then
             ICON="🚀"
             TITLE="Sushi Platform Deployed"
           else
             ICON="🔥"
             TITLE="Sushi Platform Deploy FAILED"
           fi
-          MSG="${ICON} <b>${TITLE}</b>%0ACommit: <code>${GITHUB_SHA::7}</code> by ${GITHUB_ACTOR}%0AServices: <code>${{ steps.targets.outputs.list || 'infra-only' }}</code>"
+          MSG="${ICON} <b>${TITLE}</b>%0ACommit: <code>${GITHUB_SHA::7}</code> by ${GITHUB_ACTOR}%0AServices: <code>${DEPLOY_TARGETS:-infra-only}</code>"
           curl -fsS --max-time 10 -X POST \
-            "https://api.telegram.org/bot${{ secrets.TELEGRAM_BOT_TOKEN }}/sendMessage" \
-            --data-urlencode "chat_id=${{ secrets.TELEGRAM_CHAT_ID }}" \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
             --data-urlencode "text=${MSG}" \
             --data-urlencode "parse_mode=HTML" || true
