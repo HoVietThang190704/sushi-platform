@@ -123,6 +123,8 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: apps/api
+          platforms: linux/amd64
+          provenance: false
           push: ${{ github.event_name != 'pull_request' }}
           tags: |
             ${{ needs.changes.outputs.prefix }}/api:latest
@@ -160,6 +162,8 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: apps/storefront
+          platforms: linux/amd64
+          provenance: false
           push: ${{ github.event_name != 'pull_request' }}
           build-args: |
             INTERNAL_API_URL=http://api:3000
@@ -199,6 +203,8 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: apps/admin-web
+          platforms: linux/amd64
+          provenance: false
           push: ${{ github.event_name != 'pull_request' }}
           build-args: |
             INTERNAL_API_URL=http://api:3000
