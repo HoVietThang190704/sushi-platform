@@ -107,6 +107,10 @@ jobs:
 
       - name: Run Unit Tests
         working-directory: apps/api
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-unit-test-jwt-secret-min-32-characters
+          JWT_REFRESH_SECRET: ci-unit-test-jwt-refresh-secret-min-32-chars
         run: pnpm test
 
       - uses: docker/setup-buildx-action@v3
@@ -123,6 +127,8 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: apps/api
+          platforms: linux/amd64
+          provenance: false
           push: ${{ github.event_name != 'pull_request' }}
           tags: |
             ${{ needs.changes.outputs.prefix }}/api:latest
@@ -160,6 +166,8 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: apps/storefront
+          platforms: linux/amd64
+          provenance: false
           push: ${{ github.event_name != 'pull_request' }}
           build-args: |
             INTERNAL_API_URL=http://api:3000
@@ -199,6 +207,8 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: apps/admin-web
+          platforms: linux/amd64
+          provenance: false
           push: ${{ github.event_name != 'pull_request' }}
           build-args: |
             INTERNAL_API_URL=http://api:3000
