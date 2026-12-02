@@ -1,0 +1,31 @@
+# =============================================================================
+# Sushi Platform - Caddy Reverse Proxy (Auto HTTPS via Let's Encrypt)
+# Routes /api/* and /socket.io/* directly to API Gateway (first-party cookies
+# + WebSockets), and all UI traffic to Storefront / Admin Web.
+# =============================================================================
+
+{$STOREFRONT_DOMAIN:localhost} {
+	encode zstd gzip
+
+	@backend path /api/* /socket.io/*
+	handle @backend {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		reverse_proxy storefront:3006
+	}
+}
+
+{$ADMIN_DOMAIN:admin.localhost} {
+	encode zstd gzip
+
+	@backend path /api/* /socket.io/*
+	handle @backend {
+		reverse_proxy api:3000
+	}
+
+	handle {
+		reverse_proxy admin-web:3005
+	}
+}

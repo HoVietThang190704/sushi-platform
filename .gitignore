@@ -6,7 +6,15 @@ node_modules/
 .env
 .env.local
 .env.*.local
+.backup.env
 !.env.example
+!.backup.env.example
+
+# Database backups & dumps
+backups/
+*.dump
+*.dump.gpg
+*.sql.gz
 
 # Logs
 logs/
@@ -25,6 +33,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+.agents/
 
 # Build outputs
 dist/
