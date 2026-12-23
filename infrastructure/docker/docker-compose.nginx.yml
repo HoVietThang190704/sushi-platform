@@ -1,0 +1,58 @@
+# =============================================================================
+# Sushi Platform - Optional Nginx + Certbot Reverse Proxy Stack
+# Use this stack to test/run Nginx + Let's Encrypt (Certbot) instead of Caddy.
+# Requires `sushi_network` from docker-compose.prod.yml to already exist.
+# =============================================================================
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: sushi-nginx
+    restart: always
+    environment:
+      STOREFRONT_DOMAIN: ${STOREFRONT_DOMAIN:-hanbi.vn}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:-admin.hanbi.vn}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/entrypoint.sh:/docker-entrypoint-custom.sh:ro
+      - certbot_www:/var/www/certbot
+      - certbot_conf:/etc/letsencrypt
+    entrypoint: ["/bin/sh", "/docker-entrypoint-custom.sh"]
+    networks:
+      - sushi_network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: sushi-certbot
+    restart: always
+    depends_on:
+      - nginx
+    volumes:
+      - certbot_www:/var/www/certbot
+      - certbot_conf:/etc/letsencrypt
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done'"
+    networks:
+      - sushi_network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  certbot_www:
+    name: sushi_certbot_www
+  certbot_conf:
+    name: sushi_certbot_conf
+
+networks:
+  sushi_network:
+    external: true
+    name: sushi_network

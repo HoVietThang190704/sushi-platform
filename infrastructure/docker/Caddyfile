@@ -2,10 +2,24 @@
 # Sushi Platform - Caddy Reverse Proxy (Auto HTTPS via Let's Encrypt)
 # Routes /api/* and /socket.io/* directly to API Gateway (first-party cookies
 # + WebSockets), and all UI traffic to Storefront / Admin Web.
+# Rate limiting is handled by the API Gateway (Redis), not here.
 # =============================================================================
+
+(security_headers) {
+	header {
+		# HSTS: browsers will only use HTTPS for 1 year (domain is already on HTTPS)
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+		-Server
+	}
+}
 
 {$STOREFRONT_DOMAIN:localhost} {
 	encode zstd gzip
+	import security_headers
 
 	@backend path /api/* /socket.io/*
 	handle @backend {
@@ -19,6 +33,7 @@
 
 {$ADMIN_DOMAIN:admin.localhost} {
 	encode zstd gzip
+	import security_headers
 
 	@backend path /api/* /socket.io/*
 	handle @backend {
