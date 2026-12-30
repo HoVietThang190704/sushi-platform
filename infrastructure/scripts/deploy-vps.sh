@@ -70,8 +70,10 @@ else
   log "5/6 API unchanged — skipping database migration."
 fi
 
-log "6/6 Updating application containers & Caddy reverse proxy..."
-docker compose --env-file .env -f "$COMPOSE_FILE" up -d --remove-orphans "${SERVICES_TO_UPDATE[@]}" caddy
+log "6/6 Updating application containers & Nginx + Certbot reverse proxy..."
+docker compose --env-file .env -f "$COMPOSE_FILE" stop caddy >/dev/null 2>&1 || true
+docker compose --env-file .env -f "$COMPOSE_FILE" up -d "${SERVICES_TO_UPDATE[@]}"
+docker compose --env-file .env -f "infrastructure/docker/docker-compose.nginx.yml" up -d
 
 # Verify API Gateway healthcheck
 log "Waiting for API Gateway health verification..."
